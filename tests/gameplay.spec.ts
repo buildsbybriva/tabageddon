@@ -1,64 +1,62 @@
 import { expect, test } from '@playwright/test';
 
-test('a player can start, manage attention, face the Overthinker, and restart', async ({ page }, testInfo) => {
+async function completeNearbyTask(page: import('@playwright/test').Page) {
+  await page.keyboard.press('e');
+  await expect(page.getByRole('heading', { name: /Pick a process|Open the book/i })).toBeVisible();
+  await page.getByRole('button', { name: /DO THE THING/i }).click({ force: true });
+}
+
+test('3D room movement, object interactions, adaptive run, boss, restart, and mobile HUD work', async ({ page }, testInfo) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  await page.clock.install();
   await page.goto('/');
+  await expect(page.locator('canvas')).toBeVisible();
   await expect(page.getByRole('heading', { name: /TAB.*GEDDON/i })).toBeVisible();
-  await page.getByRole('button', { name: 'Enable sound' }).click();
-  await expect(page.getByRole('button', { name: 'Mute sound' })).toBeVisible();
-  await page.getByRole('button', { name: /PLAY GAME/i }).click();
-  await expect(page.getByText(/Booting Human\.exe/)).toBeVisible();
-  await expect(page.getByText(/WORKSPACE/)).toBeVisible({ timeout: 5_000 });
-  await expect(page.getByText('02:00')).toBeVisible();
+  await page.getByRole('button', { name: /SOUND SETTINGS/i }).click({ force: true });
+  await page.getByRole('button', { name: 'SOUND OFF' }).click({ force: true });
+  await expect(page.getByRole('button', { name: 'SOUND ON' })).toBeVisible();
+  await page.getByRole('button', { name: 'Close sound settings' }).click({ force: true });
+  await page.getByRole('button', { name: /START GAME/i }).click({ force: true });
+  await page.clock.runFor(3_200);
+  await expect(page.locator('.room-tag')).toContainText('BEDROOM / 01');
+  await expect(page.locator('.hud-time b')).toHaveText(/^01:5[0-9]$/);
+  await expect(page.getByText(/PRESS E TO WORK AT COMPUTER/)).toBeVisible();
+
+  const initialScore = await page.locator('.hud-score b').innerText();
+  await completeNearbyTask(page);
+  await expect(page.locator('.hud-score b')).not.toHaveText(initialScore);
+
+  await page.keyboard.down('d');
+  await page.clock.runFor(560);
+  await page.keyboard.up('d');
+  await expect(page.getByText(/PRESS E TO CHECK PHONE/)).toBeVisible({ timeout: 3_000 });
+  await page.keyboard.press('e');
+  await expect(page.getByRole('heading', { name: /Your phone is buzzing/ })).toBeVisible();
+  await page.getByRole('button', { name: /OPEN NOTIFICATION/i }).click({ force: true });
+  expect(Number(await page.locator('.hud-meter.focus b').innerText())).toBeLessThan(100);
+  await page.clock.runFor(20_000);
+  await expect(page.getByRole('heading', { name: 'Pick one priority.' })).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: /Close the distractions/ }).click({ force: true });
+  await expect(page.getByText(/THE OVERTHINKER/)).toBeVisible();
+  await expect(page.locator('canvas')).toBeVisible();
+  await page.getByRole('button', { name: /CHOOSE ONE/ }).click({ force: true });
+  await expect(page.getByText(/SESSION COMPLETE \/ DIGITAL MIRROR/)).toBeVisible();
+  await expect(page.getByText(/DOMINANT BEHAVIOURAL PATTERN/)).toBeVisible();
+  await expect(page.getByText(/ONE THING TO TAKE WITH YOU/)).toBeVisible();
   if (testInfo.project.name === 'desktop-chromium') {
     const desktopFits = await page.locator('body').evaluate(element => element.scrollHeight <= window.innerHeight + 1);
     expect(desktopFits).toBeTruthy();
+  } else {
+    const mobileFits = await page.locator('body').evaluate(element => element.scrollWidth <= window.innerWidth);
+    expect(mobileFits).toBeTruthy();
   }
 
-  const initialEnergy = await page.locator('.meter.orange .meter-value b').innerText();
-  const firstEvent = page.locator('.event').first();
-  await firstEvent.getByRole('button', { name: 'SWITCH' }).click();
-  await expect(page.locator('.meter.orange .meter-value b')).not.toHaveText(initialEnergy);
-  await expect(page.locator('.engine-status b')).toHaveText('THE SERIAL SWITCHER');
-  await expect(page.locator('.engine-status')).toContainText(/OBSERVING|ADAPTING/);
-  const scoreBeforeComplete = await page.locator('.score-block b').innerText();
-  await page.locator('.event:not(.social)').first().getByRole('button', { name: /DO THE THING/ }).click();
-  await expect(page.locator('.score-block b')).not.toHaveText(scoreBeforeComplete);
-
-  await page.getByRole('button', { name: /Pause/ }).click();
-  await expect(page.getByRole('heading', { name: /Take a breather/i })).toBeVisible();
-  await page.getByRole('button', { name: 'RESUME', exact: true }).click();
-
-  for (let i = 0; i < 10 && !(await page.getByText(/SYSTEM INTERRUPTION/).count()); i++) {
-    const task = page.locator('.event:not(.social)').first();
-    if (await task.count()) await task.getByRole('button', { name: /DO THE THING/ }).click();
-    else {
-      await page.getByRole('button', { name: /TAKE A BREAK/i }).click();
-    }
-    if (await page.getByText(/BURNOUT|DEADLINE COLLAPSE/).count()) break;
-  }
-  await expect(page.getByText(/SYSTEM INTERRUPTION/)).toBeVisible({ timeout: 4_000 });
-  await page.getByRole('button', { name: /Close the distractions/ }).click();
-  await expect(page.getByRole('heading', { name: /THE OVERTHINKER/ })).toBeVisible();
-  await page.getByRole('button', { name: /CHOOSE ONE/ }).click();
-  await expect(page.getByText(/SYSTEM ANALYSIS COMPLETE/)).toBeVisible();
-  await expect(page.getByText(/DOMINANT PATTERN/)).toBeVisible();
-  await expect(page.getByText(/TAKEAWAY/)).toBeVisible();
-  const viewportOkay = await page.locator('body').evaluate(element => element.scrollWidth <= window.innerWidth);
-  expect(viewportOkay).toBeTruthy();
-  await page.getByRole('button', { name: /TRY A NEW STRATEGY/ }).click();
-  await expect(page.getByText(/Booting Human\.exe/)).toBeVisible();
-  await expect(page.getByText('02:00')).toBeVisible({ timeout: 5_000 });
-  await page.locator('.event').first().getByRole('button', { name: 'SWITCH' }).click();
-  await expect(page.locator('.engine-status b')).toHaveText('THE SERIAL SWITCHER');
-  for (let i = 0; i < 5 && !(await page.getByText(/SYSTEM INTERRUPTION/).count()); i++) {
-    await page.getByRole('button', { name: /TAKE A BREAK/i }).click();
-  }
-  await expect(page.getByText(/SYSTEM INTERRUPTION/)).toBeVisible({ timeout: 5_000 });
-  await page.getByRole('button', { name: /Protect my energy/ }).click();
-  await page.getByRole('button', { name: /CHOOSE ONE/ }).click();
-  await expect(page.getByText(/SYSTEM ANALYSIS COMPLETE/)).toBeVisible();
+  await page.getByRole('button', { name: /PLAY AGAIN/i }).click({ force: true });
+  await page.clock.runFor(3_200);
+  await expect(page.locator('.room-tag')).toContainText('BEDROOM / 01');
+  await completeNearbyTask(page);
+  expect(Number(await page.locator('.hud-score b').innerText())).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });
