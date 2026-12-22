@@ -54,10 +54,4 @@ npm test
 
 Playwright tests cover desktop and mobile layouts, starting, movement, object interactions, sound settings, score updates, the fourth-wall choice, boss resolution, report, restart, and repeated rounds.
 
-## Deployment
 
-This is a static client app. Run `npm run build`, then deploy the generated `dist` directory to Vercel or another static host. No secrets or environment variables are required.
-
-## Screenshots
-
-Screenshots can be captured from the running game at desktop and mobile sizes. The app is designed responsively; the game field moves to a taller stacked layout on narrow screens.
