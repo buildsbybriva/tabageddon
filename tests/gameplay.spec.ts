@@ -36,7 +36,12 @@ test('3D room movement, object interactions, adaptive run, boss, restart, and mo
   await expect(page.getByRole('heading', { name: /Your phone is buzzing/ })).toBeVisible();
   await page.getByRole('button', { name: /OPEN NOTIFICATION/i }).click({ force: true });
   expect(Number(await page.locator('.hud-meter.focus b').innerText())).toBeLessThan(100);
-  await page.clock.runFor(20_000);
+  await page.keyboard.down('a');
+  await page.clock.runFor(560);
+  await page.keyboard.up('a');
+  for (let i = 0; i < 5 && !(await page.getByRole('heading', { name: 'Pick one priority.' }).count()); i++) {
+    await completeNearbyTask(page);
+  }
   await expect(page.getByRole('heading', { name: 'Pick one priority.' })).toBeVisible({ timeout: 20_000 });
   await page.getByRole('button', { name: /Close the distractions/ }).click({ force: true });
   await expect(page.getByText(/THE OVERTHINKER/)).toBeVisible();
